@@ -1,0 +1,54 @@
+== fine-tuned references (all budgets) ==
+100 acc 0.8096 ece 0.0421 gap -0.0401 T 0.862 taunorm 1.32
+400 acc 0.8631 ece 0.0289 gap -0.0270 T 0.874 taunorm 3.23
+1600 acc 0.9052 ece 0.0129 gap -0.0102 T 0.930 taunorm 6.92
+
+== Table 1: merged vs fine-tuned, pooled over budgets, mean(std over seeds) ==
+2 avg 108 acc_ft=0.8593(0.0019) acc=0.7421(0.0044) ece_ft=0.0280(0.0021) ece=0.0581(0.0031) gap=0.0263(0.0056) nll_ft=0.4165(0.0043) nll=0.7655(0.0130) under=0.3796(0.0000) lam=0.5000(0.0000)
+2 ta 108 acc_ft=0.8593(0.0019) acc=0.7719(0.0012) ece_ft=0.0280(0.0021) ece=0.0513(0.0018) gap=-0.0456(0.0019) nll_ft=0.4165(0.0043) nll=0.6788(0.0040) under=0.8981(0.0000) lam=0.2722(0.0000)
+2 ties 108 acc_ft=0.8593(0.0019) acc=0.7670(0.0007) ece_ft=0.0280(0.0021) ece=0.0542(0.0018) gap=-0.0484(0.0023) nll_ft=0.4165(0.0043) nll=0.6960(0.0023) under=0.9074(0.0000) lam=0.4185(0.0000)
+2 dare 108 acc_ft=0.8593(0.0019) acc=0.7622(0.0023) ece_ft=0.0280(0.0021) ece=0.0562(0.0032) gap=-0.0529(0.0053) nll_ft=0.4165(0.0043) nll=0.7081(0.0075) under=0.9537(0.0000) lam=0.2037(0.0000)
+4 avg 36 acc_ft=0.8593(0.0019) acc=0.7085(0.0092) ece_ft=0.0280(0.0021) ece=0.0558(0.0024) gap=0.0352(0.0130) nll_ft=0.4165(0.0043) nll=0.8577(0.0229) under=0.2222(0.0000) lam=0.2500(0.0000)
+4 ta 36 acc_ft=0.8593(0.0019) acc=0.7582(0.0018) ece_ft=0.0280(0.0021) ece=0.0561(0.0001) gap=-0.0547(0.0005) nll_ft=0.4165(0.0043) nll=0.7263(0.0025) under=1.0000(0.0000) lam=0.1111(0.0000)
+4 ties 36 acc_ft=0.8593(0.0019) acc=0.7533(0.0006) ece_ft=0.0280(0.0021) ece=0.0592(0.0035) gap=-0.0568(0.0049) nll_ft=0.4165(0.0043) nll=0.7425(0.0043) under=0.9722(0.0000) lam=0.2000(0.0000)
+4 dare 36 acc_ft=0.8593(0.0019) acc=0.7517(0.0033) ece_ft=0.0280(0.0021) ece=0.0537(0.0076) gap=-0.0516(0.0076) nll_ft=0.4165(0.0043) nll=0.7416(0.0039) under=0.9722(0.0000) lam=0.1000(0.0000)
+
+== Recalibration (ECE on test), pooled ==
+2 avg raw=0.0581(0.0031) Tft=0.0623(0.0037) T100=0.0375(0.0073) Tfull=0.0237(0.0015) nll_raw=0.7655(0.0130) nll_T100=0.7368(0.0141) acc=0.7421(0.0044) Tfull_med=1.0646(0.0000) Tft_med=0.8825(0.0000) ft_ece_Tft=0.0135(0.0007)
+2 ta raw=0.0513(0.0018) Tft=0.0343(0.0006) T100=0.0318(0.0056) Tfull=0.0200(0.0003) nll_raw=0.6788(0.0040) nll_T100=0.6738(0.0056) acc=0.7719(0.0012) Tfull_med=0.8607(0.0000) Tft_med=0.8825(0.0000) ft_ece_Tft=0.0135(0.0007)
+2 ties raw=0.0542(0.0018) Tft=0.0357(0.0030) T100=0.0312(0.0040) Tfull=0.0200(0.0014) nll_raw=0.6960(0.0023) nll_T100=0.6896(0.0013) acc=0.7670(0.0007) Tfull_med=0.8607(0.0000) Tft_med=0.8825(0.0000) ft_ece_Tft=0.0135(0.0007)
+2 dare raw=0.0562(0.0032) Tft=0.0355(0.0013) T100=0.0315(0.0049) Tfull=0.0197(0.0008) nll_raw=0.7081(0.0075) nll_T100=0.7017(0.0066) acc=0.7622(0.0023) Tfull_med=0.8395(0.0000) Tft_med=0.8825(0.0000) ft_ece_Tft=0.0135(0.0007)
+4 avg raw=0.0558(0.0024) Tft=0.0663(0.0061) T100=0.0421(0.0116) Tfull=0.0234(0.0029) nll_raw=0.8577(0.0229) nll_T100=0.8401(0.0236) acc=0.7085(0.0092) Tfull_med=1.1475(0.0000) Tft_med=0.8825(0.0000) ft_ece_Tft=0.0135(0.0007)
+4 ta raw=0.0561(0.0001) Tft=0.0347(0.0024) T100=0.0421(0.0183) Tfull=0.0200(0.0013) nll_raw=0.7263(0.0025) nll_T100=0.7311(0.0149) acc=0.7582(0.0018) Tfull_med=0.8716(0.0000) Tft_med=0.8825(0.0000) ft_ece_Tft=0.0135(0.0007)
+4 ties raw=0.0592(0.0035) Tft=0.0388(0.0025) T100=0.0425(0.0177) Tfull=0.0184(0.0003) nll_raw=0.7425(0.0043) nll_T100=0.7469(0.0154) acc=0.7533(0.0006) Tfull_med=0.8187(0.0000) Tft_med=0.8825(0.0000) ft_ece_Tft=0.0135(0.0007)
+4 dare raw=0.0537(0.0076) Tft=0.0321(0.0052) T100=0.0414(0.0171) Tfull=0.0199(0.0014) nll_raw=0.7416(0.0039) nll_T100=0.7458(0.0160) acc=0.7517(0.0033) Tfull_med=0.8825(0.0000) Tft_med=0.8825(0.0000) ft_ece_Tft=0.0135(0.0007)
+
+== Predictors of dECE (merged - ft), Spearman, n rows ==
+pairs all 432 cos=-0.150(p=1.7e-03) rel_dist=+0.094(p=5.0e-02) dist_to_ft=+0.347(p=1.2e-13) dacc=+0.511(p=4.8e-30) fnorm_ratio=-0.293(p=5.7e-10) tau_norm=+0.361(p=1.0e-14) dconf=+0.547(p=4.9e-35) ckpt_dist=+0.331(p=1.8e-12)
+   partial rho(dECE, rel_dist | dacc) = 0.123
+all 576 cos=-0.064(p=1.3e-01) rel_dist=+0.073(p=8.1e-02) dist_to_ft=+0.332(p=2.5e-16) dacc=+0.508(p=4.4e-39) fnorm_ratio=-0.284(p=3.8e-12) tau_norm=+0.350(p=4.6e-18) dconf=+0.559(p=9.8e-49)
+   partial rho(dECE, rel_dist | dacc) = 0.091
+pairs avg 108 cos=-0.205(p=3.3e-02) rel_dist=+0.389(p=3.2e-05) dist_to_ft=+0.499(p=3.8e-08) dacc=+0.417(p=7.0e-06) fnorm_ratio=+0.338(p=3.4e-04) tau_norm=+0.355(p=1.7e-04) dconf=-0.057(p=5.6e-01) ckpt_dist=+0.499(p=3.8e-08)
+   partial rho(dECE, rel_dist | dacc) = 0.378
+pairs ta 108 cos=-0.194(p=4.4e-02) rel_dist=+0.165(p=8.8e-02) dist_to_ft=+0.338(p=3.5e-04) dacc=+0.528(p=4.4e-09) fnorm_ratio=-0.526(p=5.0e-09) tau_norm=+0.330(p=4.8e-04) dconf=+0.796(p=8.1e-25) ckpt_dist=+0.236(p=1.4e-02)
+   partial rho(dECE, rel_dist | dacc) = 0.031
+pairs ties 108 cos=+0.015(p=8.8e-01) rel_dist=-0.362(p=1.2e-04) dist_to_ft=+0.211(p=2.8e-02) dacc=+0.485(p=1.0e-07) fnorm_ratio=-0.421(p=5.8e-06) tau_norm=+0.302(p=1.5e-03) dconf=+0.788(p=5.0e-24) ckpt_dist=+0.165(p=8.8e-02)
+   partial rho(dECE, rel_dist | dacc) = -0.468
+pairs dare 108 cos=-0.238(p=1.3e-02) rel_dist=-0.534(p=2.6e-09) dist_to_ft=+0.318(p=7.9e-04) dacc=+0.625(p=4.6e-13) fnorm_ratio=-0.580(p=4.8e-11) tau_norm=+0.470(p=2.8e-07) dconf=+0.837(p=1.7e-29) ckpt_dist=+0.378(p=5.6e-05)
+   partial rho(dECE, rel_dist | dacc) = -0.243
+
+sign of gap after merge: frac underconfident 0.7864583333333334  ft frac underconfident 1.0
+rho(gap, fnorm_ratio) all merges SignificanceResult(statistic=np.float64(0.4556437881875134), pvalue=np.float64(7.180064150312841e-31))
+frac lam at grid min 0.1 ta 0.3055555555555556
+frac lam at grid min 0.1 ties 0.027777777777777776
+frac lam at grid min 0.1 dare 0.5138888888888888
+median fnorm ratio 0.9266478001600232
+
+== lambda curves (TA pairs, val) ==
+100 {'lam_acc': 0.3, 'lam_ece': 0.5, 'ece_at_acc': np.float64(0.061701990889895225), 'ece_min': np.float64(0.052700306015581296), 'acc_at_acc': np.float64(0.7663194470935397), 'acc_at_ece': np.float64(0.7554027752743827), 'gap_at_acc': np.float64(-0.054388605886035495)}
+400 {'lam_acc': 0.2, 'lam_ece': 0.4, 'ece_at_acc': np.float64(0.06228420179688358), 'ece_min': np.float64(0.043813209597369555), 'acc_at_acc': np.float64(0.7724583297967911), 'acc_at_ece': np.float64(0.7620694405502744), 'gap_at_acc': np.float64(-0.05695598655276828)}
+1600 {'lam_acc': 0.2, 'lam_ece': 0.3, 'ece_at_acc': np.float64(0.04890245475272287), 'ece_min': np.float64(0.038073874265263284), 'acc_at_acc': np.float64(0.7720277789566252), 'acc_at_ece': np.float64(0.7670972281032138), 'gap_at_acc': np.float64(-0.040829170081350535)}
+100 144 ckpt +0.163 p=0.051 cos -0.014 p=0.87 dconf +0.619 p=1.3e-16
+400 144 ckpt +0.135 p=0.11 cos -0.140 p=0.094 dconf +0.435 p=5.3e-08
+1600 144 ckpt +0.057 p=0.5 cos -0.050 p=0.55 dconf +0.430 p=7.7e-08
+non-avg pairs 324 dconf +0.815 dacc +0.555 ckpt +0.261 cos -0.140

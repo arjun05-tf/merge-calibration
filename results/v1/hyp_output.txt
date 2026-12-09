@@ -1,0 +1,23 @@
+H1   ECE merged > source (avg)                               stat=+0.0135 p=1.87e-10 p_holm=1.31e-09 n=144 share up 0.694
+H1   ECE merged > source (ta)                                stat=+0.0212 p=7.73e-18 p_holm=8.50e-17 n=144 share up 0.819
+H1   ECE merged > source (ties)                              stat=+0.0239 p=3.45e-19 p_holm=4.13e-18 n=144 share up 0.812
+H1   ECE merged > source (dare)                              stat=+0.0261 p=2.01e-20 p_holm=2.61e-19 n=144 share up 0.861
+H2a  tuned merges underconfident (gap<0)                     stat=+0.9352 p=8.07e-87 p_holm=1.86e-85 n=432 
+H2b  gap(Avg) > gap(ta), paired                              stat=+0.0609 p=2.37e-25 p_holm=4.27e-24 n=144 
+H2b  gap(Avg) > gap(ties), paired                            stat=+0.0671 p=2.04e-25 p_holm=3.88e-24 n=144 
+H2b  gap(Avg) > gap(dare), paired                            stat=+0.0730 p=1.66e-25 p_holm=3.31e-24 n=144 
+H2c  gap(Avg) increases with fine-tuning steps               stat=+0.5590 p=1.65e-13 p_holm=1.49e-12 n=144 one-sided Spearman
+H3   ckpt distance ~ dECE (100 steps)                        stat=+0.1628 p=5.13e-02 p_holm=3.08e-01 n=144 
+H3   tau cosine ~ dECE (100 steps)                           stat=-0.0138 p=8.69e-01 p_holm=1.00e+00 n=144 
+H3   ckpt distance ~ dECE (400 steps)                        stat=+0.1350 p=1.07e-01 p_holm=4.68e-01 n=144 
+H3   tau cosine ~ dECE (400 steps)                           stat=-0.1403 p=9.35e-02 p_holm=4.68e-01 n=144 
+H3   ckpt distance ~ dECE (1600 steps)                       stat=+0.0571 p=4.96e-01 p_holm=1.00e+00 n=144 
+H3   tau cosine ~ dECE (1600 steps)                          stat=-0.0503 p=5.49e-01 p_holm=1.00e+00 n=144 
+H4   confidence drop ~ dECE, tuned (100 steps)               stat=+0.8260 p=3.76e-28 p_holm=7.90e-27 n=108 
+H4   confidence drop ~ dECE, tuned (400 steps)               stat=+0.7915 p=2.11e-24 p_holm=3.37e-23 n=108 
+H4   confidence drop ~ dECE, tuned (1600 steps)              stat=+0.7652 p=5.37e-22 p_holm=7.52e-21 n=108 
+H5   ECE(merged, val-T) < ECE(source, raw)                   stat=-0.0056 p=1.00e-24 p_holm=1.70e-23 n=576 median share of dECE removed 1.123 (n=408 with dECE>0.005)
+H6   ECE(NLL-lambda) < ECE(acc-lambda)                       stat=-0.0055 p=6.04e-13 p_holm=4.83e-12 n=124 164 ties; mean acc change -0.064 pt, min -2.28 pt
+H7   sign rule predicts whether reusing T_ft helps           stat=+0.7564 p=1.39e-39 p_holm=3.06e-38 n=1248 majority baseline 0.579
+H8   small-data sources: Avg raises confidence (gap up)      stat=+0.0905 p=3.55e-15 p_holm=3.55e-14 n=48 
+H8   small-data sources: tuned merges lower confidence (gap down) stat=-0.0486 p=8.31e-24 p_holm=1.25e-22 n=144 
