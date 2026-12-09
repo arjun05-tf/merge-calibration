@@ -1,0 +1,473 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+
+\usepackage[top=2.0cm,bottom=2.2cm,left=1.8cm,right=1.8cm,columnsep=0.75cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\captionsetup[table]{position=top}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 2pt}{5pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 2pt}{4pt plus 1pt}
+\titlespacing*{\paragraph}{0pt}{5pt plus 1pt}{0.6em}
+\setlist{leftmargin=*,itemsep=1pt,topsep=3pt,parsep=0pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\renewcommand{\topfraction}{0.9}\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\textfraction}{0.08}\renewcommand{\floatpagefraction}{0.85}\renewcommand{\dblfloatpagefraction}{0.85}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\footnotesize\itshape Merging Moves Confidence}
+\fancyhead[R]{\footnotesize\itshape Preprint, December 2026}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\ece}{\mathrm{ECE}}
+\newcommand{\sgn}{\operatorname{sgn}}
+
+\title{\vspace{-0.6cm}\Large\textbf{Merging Moves Confidence: A Controlled Study of\\Calibration in Weight-Space Model Merging}}
+\author{Arjun Vinod Patil\\[1pt]
+\normalsize IU International University of Applied Sciences, Berlin, Germany}
+\date{\vspace{-0.6cm}}
+
+\begin{document}
+\twocolumn[
+\maketitle
+\thispagestyle{fancy}
+\begin{center}
+\begin{minipage}{0.86\textwidth}
+\small\textbf{Abstract.} Model merging combines separately fine-tuned checkpoints into one network by arithmetic in weight space and is usually judged by accuracy alone. We ask what merging does to the \emph{confidence} of the merged model on each source task, and we test eight hypotheses with paired statistical tests and Holm correction. In a controlled setting (one self-supervised base model, four tasks, three fine-tuning lengths, three seeds, 48 fine-tuned checkpoints and 546 merged models) we compare weight averaging, Task Arithmetic, TIES and DARE. (i) Merging raises expected calibration error (ECE) for every method, from 0.028 for the fine-tuned models to 0.051-0.059. (ii) The \emph{direction} of the error is a property of the method: merges whose scaling coefficient is tuned for accuracy are underconfident in 94\% of evaluations, while plain averaging becomes more overconfident the longer the sources were fine-tuned; this holds whether the sources start under- or overconfident. (iii) Weight-space geometry does not predict the damage: at a fixed fine-tuning length, checkpoint distance and task-vector cosine have $|\rho|\le 0.16$ with the change in ECE (Holm $p\ge0.31$), while the label-free drop in mean confidence reaches $\rho=0.77$-$0.83$. (iv) A single refit temperature removes the damage, and a label-free sign rule predicts whether reusing the fine-tuned model's temperature will help or hurt (75.6\% accuracy against a 57.9\% majority baseline). Selecting the coefficient by validation NLL instead of accuracy lowers ECE at a mean accuracy cost of 0.06 points. All code and raw results are released.
+\end{minipage}
+\end{center}
+\vspace{0.5cm}
+]
+
+
+\section{Introduction}
+
+Weight-space model merging builds a single network from several fine-tuned checkpoints that share a pretrained ancestor, without retraining and without the inference cost of an ensemble. Averaging fine-tuned weights \citep{wortsman2022soups}, adding scaled \emph{task vectors} $\tau_t=\theta_t-\theta_0$ \citep{ilharco2023task}, and interference-aware variants such as TIES \citep{yadav2023ties} and DARE \citep{yu2024dare} are now standard tools. They are evaluated almost exclusively on accuracy, and the scaling coefficient $\lambda$ is chosen to maximise validation accuracy.
+
+A deployed classifier is also judged by whether its confidence can be trusted. A model is calibrated when, among predictions made with confidence $p$, a fraction $p$ is correct \citep{guo2017calibration}. Calibration drives abstention, routing and human review, so a merge that keeps accuracy but shifts confidence can break a downstream system. Merging changes the network that produced each task's confidence while keeping the task's classifier head fixed, and although averaging \emph{predictions} is known to lower confidence \citep{rahaman2021uncertainty}, merging averages \emph{weights}, and it is not obvious which way confidence should move. We therefore ask: how does merging change calibration, does the change depend on the merge method, and can it be predicted from the geometry of the checkpoints before any evaluation?
+
+\paragraph{Contributions.}
+\begin{itemize}
+\setlength\itemsep{0pt}
+\item A controlled protocol that isolates merging from other sources of miscalibration, with fine-tuning length and source confidence as explicit knobs, and eight hypotheses tested with paired tests and Holm correction (Sections~\ref{sec:hyp}, \ref{sec:setup}).
+\item The finding that the direction of the confidence shift belongs to the merge method and its coefficient, not to the sources: accuracy-tuned merges lose confidence and averaging gains it, both for under- and overconfident sources (Sections~\ref{sec:damage}, \ref{sec:robust}).
+\item A negative result: once fine-tuning length is fixed, checkpoint distance and task-vector cosine carry no information about the calibration damage, while a label-free confidence drop does (Section~\ref{sec:predict}).
+\item Two practical, label-free rules: a sign rule that predicts whether reusing the fine-tuned temperature will help, and selecting $\lambda$ by NLL instead of accuracy (Sections~\ref{sec:repair}, \ref{sec:robust}).
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[node distance=0.5cm and 0.9cm, every node/.style={font=\small},
+ box/.style={draw, rounded corners=2pt, align=center, minimum height=0.9cm, inner sep=3pt, fill=gray!8},
+ arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (base) {Base $\theta_0$\\\scriptsize rotation pretext};
+\node[box, right=of base] (ft) {LP-FT per task\\\scriptsize 100 / 400 / 1600 steps\\\scriptsize or 2,000 images};
+\node[box, right=of ft] (tv) {Task vectors\\$\tau_t=\theta_t-\theta_0$};
+\node[box, right=of tv] (merge) {Merge backbone\\\scriptsize Avg / TA / TIES / DARE\\\scriptsize $\lambda$ by acc or NLL};
+\node[box, below=0.7cm of merge] (eval) {Merged backbone\\+ head $h_t$ of task $t$};
+\node[box, left=of eval] (cal) {Acc, ECE, NLL,\\gap $g$, conf.\ drop};
+\node[box, left=of cal] (fix) {Repair: $T_{\mathrm{ft}}$ /\\100 labels / val};
+\node[box, left=of fix] (test) {H1-H8\\\scriptsize paired tests, Holm};
+\draw[arr] (base) -- (ft); \draw[arr] (ft) -- (tv); \draw[arr] (tv) -- (merge);
+\draw[arr] (merge) -- (eval); \draw[arr] (eval) -- (cal); \draw[arr] (cal) -- (fix); \draw[arr] (fix) -- (test);
+\end{tikzpicture}
+\caption{Experimental pipeline. Only the shared backbone is merged; each task keeps its own linear head, as in Task Arithmetic \citep{ilharco2023task}. Every merged model is compared with the fine-tuned model of the same task, seed and fine-tuning length.}
+\label{fig:pipeline}
+\end{figure*}
+
+\section{Related Work}
+
+\paragraph{Model merging.} Model soups average checkpoints fine-tuned from one initialisation on the same task \citep{wortsman2022soups}, building on linear mode connectivity \citep{frankle2020linear}. Task Arithmetic adds task vectors from different tasks \citep{ilharco2023task}; Fisher merging weights parameters by their importance \citep{matena2022fisher}; TIES trims small updates and resolves sign conflicts \citep{yadav2023ties}; DARE randomly drops most of each task vector and rescales the rest \citep{yu2024dare}. A recent line of work uses the word ``calibration'' for repairing the merged model's \emph{representations} to recover accuracy, for example by matching feature or task-vector magnitudes layer by layer \citep{li2025magic} or correcting features with a few examples per task \citep{gu2026featcal,cho2026escal}. These methods target accuracy, not the probability calibration studied here; \citet{li2025magic} also report that the magnitude of task features matters for merged performance, which is consistent with the feature shrinkage we measure in Section~\ref{sec:damage}.
+
+\paragraph{Probability calibration and merging.} Modern networks are often miscalibrated, and temperature scaling is a strong post-hoc fix \citep{guo2017calibration}; ECE with fixed bins is a biased estimator \citep{kumar2019verified}, so we also report NLL. For ensembles of predictions, \citet{rahaman2021uncertainty} show that averaging lowers confidence and that temperature scaling should be applied after averaging. \citet{yoshida2025distac} show that low-confidence sources merge with lower accuracy, precondition task vectors by distillation, and recommend applying temperature scaling to the merged model; our repair result agrees with that recommendation in a different setting. \citet{hu2026alignment} interpolate between a pretrained and an instruction-tuned language model and find that interpolation recovers calibration lost during alignment, a two-model, same-lineage setting.
+
+\paragraph{What is new here.} To our knowledge, no prior work (i) compares the \emph{direction} of the calibration shift across merge methods and coefficients for multi-task merges, (ii) tests whether checkpoint geometry predicts calibration damage with fine-tuning length controlled, (iii) gives a label-free rule for when the fine-tuned temperature can be reused, or (iv) evaluates NLL-based coefficient selection for calibration. We searched the web and arXiv for these questions in December 2026; this cannot rule out work we did not find.
+
+\begin{table}[t]
+\centering
+\caption{Full experimental configuration.}
+\label{tab:hparams}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+Backbone & Conv $3{\times}3$ (32) - ReLU - MaxPool 2 - Conv $3{\times}3$ (64) - ReLU - MaxPool 2 - Conv $3{\times}3$ (128) - ReLU - global avg.\ pool - FC 256 - ReLU; 125,696 parameters, no normalisation layers \\
+Pretraining & 4-way rotation prediction \citep{gidaris2018rotation} on 100,000 MNIST + Fashion-MNIST training images; 4,000 steps, batch 128, Adam, lr $10^{-3}$ \\
+Linear probe & Frozen backbone, new 10-way head; 1,000 steps, batch 256, Adam, lr $10^{-2}$ \\
+Fine-tuning & LP-FT \citep{kumar2022finetuning}: backbone and head jointly, Adam, lr $3{\times}10^{-4}$, batch 128; $n\in\{100,400,1600\}$ steps on 50,000 images (standard), or 1600 steps on 2,000 images (small-data) \\
+Seeds & 0, 1, 2 (36 standard and 12 small-data checkpoints) \\
+Merges & All 6 pairs and the 4-task set; TIES top-$k$ = 20\%; DARE drop rate $p=0.9$ \\
+$\lambda$ grid & Main study $\{0.1,0.2,\dots,1.5\}$; follow-up $\{0.02,0.05,0.1,0.15,0.2,0.3,\dots,0.8,1.0\}$ \\
+Calibration & ECE with 15 equal-width bins; temperature from 161 log-spaced values in $[e^{-2},e^{2}]$ minimising NLL \\
+Software & PyTorch (CPU), NumPy, SciPy; 2 CPU cores, about 4 hours for all runs \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Hypotheses}
+\label{sec:hyp}
+
+H1 to H3 follow from the research question and were fixed before the main study. H4 to H8 were formulated after inspecting the main study's descriptive results; H6 and H8 are tested only on the follow-up data collected afterwards (Section~\ref{sec:robust}), so their tests are confirmatory, while H4, H5 and H7 reuse main-study data and should be read as exploratory. All tests are listed with their outcome in Table~\ref{tab:hyp}.
+
+\begin{itemize}
+\setlength\itemsep{0pt}
+\item[\textbf{H1}] Merging raises ECE above that of the fine-tuned source, for every merge method.
+\item[\textbf{H2}] The direction of the confidence shift depends on the method: (a) accuracy-tuned merges are underconfident; (b) averaging is more confident than an accuracy-tuned merge of the same checkpoints; (c) the confidence of averaged merges grows with fine-tuning length.
+\item[\textbf{H3}] At a fixed fine-tuning length, checkpoint distance or task-vector cosine predicts the change in ECE.
+\item[\textbf{H4}] At a fixed fine-tuning length, the label-free drop in mean confidence predicts the change in ECE of accuracy-tuned merges.
+\item[\textbf{H5}] One temperature refit on held-out data brings the merged model's ECE below the source's uncalibrated ECE.
+\item[\textbf{H6}] Selecting $\lambda$ by validation NLL gives lower test ECE than selecting it by validation accuracy.
+\item[\textbf{H7}] Reusing the fine-tuned temperature $T_{\mathrm{ft}}$ helps exactly when it corrects in the direction the merge moved confidence: when $T_{\mathrm{ft}}<1$ and the merge lowered mean confidence, or $T_{\mathrm{ft}}>1$ and it raised it.
+\item[\textbf{H8}] With overconfident sources, averaging still raises and accuracy-tuned merges still lower confidence.
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\caption{Merged versus fine-tuned models (main study), pooled over the three fine-tuning lengths. ``Under'' is the share of evaluations with $g<0$. The 36 fine-tuned references reach accuracy 0.859 (0.002), ECE 0.028 (0.002) and NLL 0.417 (0.004), and all are slightly underconfident.}
+\label{tab:main}
+\small
+\begin{tabular}{llccccccc}
+\toprule
+$|S|$ & Method & mean $\lambda$ & Acc $\uparrow$ & ECE $\downarrow$ & NLL $\downarrow$ & Gap $g$ & Under \\
+\midrule
+2 & Avg  & 0.50 & 0.742 (0.004) & 0.058 (0.003) & 0.766 (0.013) & $+0.026$ (0.006) & 38\% \\
+2 & TA   & 0.27 & 0.772 (0.001) & 0.051 (0.002) & 0.679 (0.004) & $-0.046$ (0.002) & 90\% \\
+2 & TIES & 0.42 & 0.767 (0.001) & 0.054 (0.002) & 0.696 (0.002) & $-0.048$ (0.002) & 91\% \\
+2 & DARE & 0.20 & 0.762 (0.002) & 0.056 (0.003) & 0.708 (0.008) & $-0.053$ (0.005) & 95\% \\
+\midrule
+4 & Avg  & 0.25 & 0.709 (0.009) & 0.056 (0.002) & 0.858 (0.023) & $+0.035$ (0.013) & 22\% \\
+4 & TA   & 0.11 & 0.758 (0.002) & 0.056 (0.000) & 0.726 (0.003) & $-0.055$ (0.001) & 100\% \\
+4 & TIES & 0.20 & 0.753 (0.001) & 0.059 (0.004) & 0.743 (0.004) & $-0.057$ (0.005) & 97\% \\
+4 & DARE & 0.10 & 0.752 (0.003) & 0.054 (0.008) & 0.742 (0.004) & $-0.052$ (0.008) & 97\% \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{ECE (signed gap $g$ in parentheses) by fine-tuning length, over all main-study merges. Longer fine-tuning makes the sources better calibrated but averaging increasingly overconfident.}
+\label{tab:budget}
+\small
+\begin{tabular}{rcccccc}
+\toprule
+Steps & $\|\tau_t\|_2$ & Fine-tuned & Avg & TA & TIES & DARE \\
+\midrule
+100  & 1.32 & 0.042 & 0.047 ($-0.016$) & 0.059 ($-0.056$) & 0.062 ($-0.059$) & 0.060 ($-0.058$) \\
+400  & 3.23 & 0.029 & 0.046 ($+0.027$) & 0.054 ($-0.051$) & 0.056 ($-0.051$) & 0.057 ($-0.053$) \\
+1600 & 6.92 & 0.013 & 0.080 ($+0.075$) & 0.044 ($-0.037$) & 0.049 ($-0.041$) & 0.050 ($-0.047$) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Setup}
+\label{sec:setup}
+
+\paragraph{Tasks.} Four 10-way image classification tasks are built from MNIST \citep{lecun1998mnist} and Fashion-MNIST \citep{xiao2017fashion}: \textsc{MNIST}, \textsc{FMNIST}, and block-shuffled versions \textsc{MNIST-B} and \textsc{FMNIST-B}, in which the sixteen $7\times7$ blocks of each image are reordered by a fixed permutation (seed 11 and 12). Block shuffling keeps local strokes but destroys global layout, so the four tasks share low-level features but need different high-level ones. Each task has 50,000 training images, a 10,000-image validation split from the official training set (the first 2,000 are used for all selection and fitting), and the official 10,000-image test set, used only for reporting. Hyperparameters are listed in Table~\ref{tab:hparams}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_lambda.pdf}
+\caption{Task Arithmetic on all pairs (main study, validation split) as a function of $\lambda$; each curve is the mean over 6 pairs $\times$ 2 tasks $\times$ 3 seeds. The gap $g$ rises monotonically with $\lambda$ and crosses zero between $\lambda=0.5$ and $0.6$ (100 steps), $0.4$ and $0.5$ (400) and $0.3$ and $0.4$ (1600). The accuracy maximum lies on the underconfident side at every length.}
+\label{fig:lambda}
+\end{figure*}
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=0.96\linewidth]{fig_scatter.pdf}
+\caption{$\Delta\ece$ for all 432 pairwise main-study evaluations. Top: against the Euclidean distance between the two fine-tuned checkpoints; the three clusters are the three fine-tuning lengths, with no trend inside any cluster. Bottom: against the drop in mean confidence on unlabeled test inputs.}
+\label{fig:scatter}
+\end{figure}
+
+\paragraph{Merging.} For a task set $S$ the merged backbone is
+\begin{equation}
+\theta_S=\theta_0+\lambda\,M\big(\{\tau_t\}_{t\in S}\big).
+\end{equation}
+\emph{TA} \citep{ilharco2023task} uses $M=\sum_{t}\tau_t$; \emph{Avg} is the same with fixed $\lambda=1/|S|$. \emph{TIES} \citep{yadav2023ties} keeps the 20\% largest-magnitude entries of each vector ($\hat\tau_t$), elects a sign $\gamma=\sgn(\sum_t\hat\tau_t)$, and averages the agreeing entries: $M_j=\sum_{t\in A_j}\hat\tau_{t,j}/|A_j|$ with $A_j=\{t:\sgn(\hat\tau_{t,j})=\gamma_j\neq0\}$. \emph{DARE} \citep{yu2024dare} uses $M=\sum_t m_t\odot\tau_t/(1-p)$ with $m_t\sim\mathrm{Bernoulli}(1-p)$. For TA, TIES and DARE, $\lambda$ maximises mean validation accuracy over $S$ (the standard rule), or, in Section~\ref{sec:robust}, minimises mean validation NLL.
+
+\paragraph{Metrics.} With confidence $c_i=\max_k p_k(x_i)$ and $N$ test points split into bins $B_b$ by confidence,
+\begin{equation}
+\ece=\sum_{b=1}^{15}\frac{|B_b|}{N}\,\big|\mathrm{acc}(B_b)-\mathrm{conf}(B_b)\big|,
+\end{equation}
+\begin{equation}
+g=\frac{1}{N}\sum_{i=1}^{N}c_i-\mathrm{acc},
+\end{equation}
+so $g>0$ means overconfidence \citep{naeini2015ece,guo2017calibration}. $\Delta\ece$ is the merged model's ECE minus that of the fine-tuned model of the same task, seed and length; the confidence drop is the fine-tuned model's mean $c_i$ minus the merged model's on the same unlabeled inputs. Temperature scaling replaces $p=\mathrm{softmax}(z)$ by $\mathrm{softmax}(z/T)$ with $T$ fitted by NLL. Table means are over tasks; the value in parentheses is the standard deviation of the three per-seed means.
+
+\begin{table}[t]
+\centering
+\caption{Spearman correlation with $\Delta\ece$ for pairwise merges (main study). ``Pooled'' mixes the three lengths (432 evaluations); the next three columns fix the length (144 each, all methods); ``Tuned'' restricts to TA, TIES and DARE (324). Bold: $p<0.001$.}
+\label{tab:predict}
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccccc}
+\toprule
+Predictor & Pooled & 100 & 400 & 1600 & Tuned \\
+\midrule
+Ckpt.\ distance & $\mathbf{+0.33}$ & $+0.16$ & $+0.14$ & $+0.06$ & $+0.26$ \\
+$\cos(\tau_a,\tau_b)$ & $-0.15$ & $-0.01$ & $-0.14$ & $-0.05$ & $-0.14$ \\
+Conf.\ drop (no labels) & $\mathbf{+0.55}$ & $\mathbf{+0.62}$ & $\mathbf{+0.43}$ & $\mathbf{+0.43}$ & $\mathbf{+0.82}$ \\
+Acc.\ drop (labels) & $\mathbf{+0.51}$ & n/a & n/a & n/a & $\mathbf{+0.56}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}
+
+\begin{table}[t]
+\centering
+\caption{Test ECE of main-study merges after temperature scaling. $T_{\mathrm{ft}}$ reuses the fine-tuned model's temperature; ``100 labels'' fits $T$ on 100 random validation examples (seed std in parentheses); ``Val'' fits on 2,000. Median $T$ is from the 2,000-example fit ($T>1$ softens, $T<1$ sharpens). The fine-tuned sources reach ECE 0.0135 with their own temperature (median 0.88).}
+\label{tab:repair}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llccccc}
+\toprule
+$|S|$ & Method & None & $T_{\mathrm{ft}}$ & 100 lab. & Val & med.\ $T$ \\
+\midrule
+2 & Avg  & 0.058 & 0.062 & 0.038 (0.007) & 0.024 & 1.06 \\
+2 & TA   & 0.051 & 0.034 & 0.032 (0.006) & 0.020 & 0.86 \\
+2 & TIES & 0.054 & 0.036 & 0.031 (0.004) & 0.020 & 0.86 \\
+2 & DARE & 0.056 & 0.036 & 0.031 (0.005) & 0.020 & 0.84 \\
+\midrule
+4 & Avg  & 0.056 & 0.066 & 0.042 (0.012) & 0.023 & 1.15 \\
+4 & TA   & 0.056 & 0.035 & 0.042 (0.018) & 0.020 & 0.87 \\
+4 & TIES & 0.059 & 0.039 & 0.042 (0.018) & 0.018 & 0.82 \\
+4 & DARE & 0.054 & 0.032 & 0.041 (0.017) & 0.020 & 0.88 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Summary of all hypothesis tests (main study unless marked). One-sided unless noted; $p$ values Holm-corrected over all 23 individual tests. ``Effect'' is the median paired difference, a share of evaluations, or Spearman $\rho$.}
+\label{tab:hyp}
+\footnotesize
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xrlll}
+\toprule
+ID & Test & $n$ & Effect & Holm $p$ & Verdict \\
+\midrule
+H1 & Wilcoxon: ECE merged $>$ source ($\times$4 methods) & 144 each & $+0.014$ to $+0.026$ & $\le1.3{\times}10^{-9}$ & supported \\
+H2a & Sign test: tuned merges have $g<0$ & 432 & 93.5\% & $2{\times}10^{-85}$ & supported \\
+H2b & Wilcoxon: $g$(Avg) $>$ $g$(tuned) ($\times$3 methods) & 144 each & $+0.061$ to $+0.073$ & $\le4.3{\times}10^{-24}$ & supported \\
+H2c & Spearman: fine-tuning steps vs.\ $g$(Avg) & 144 & $\rho=0.56$ & $1.5{\times}10^{-12}$ & supported \\
+H3 & Spearman at fixed length: distance, cosine ($\times$6, two-sided) & 144 each & $|\rho|\le0.16$ & $\ge0.31$ & not supported \\
+H4 & Spearman at fixed length: confidence drop, tuned ($\times$3) & 108 each & $\rho=0.77$ to $0.83$ & $\le7.5{\times}10^{-21}$ & supported \\
+H5 & Wilcoxon: ECE(merged, val-$T$) $<$ ECE(source) & 576 & $-0.006$ & $1.7{\times}10^{-23}$ & supported \\
+H6 & Wilcoxon: ECE(NLL-$\lambda$) $<$ ECE(acc-$\lambda$), non-tied [follow-up] & 124 & $-0.0055$ (mean) & $4.8{\times}10^{-12}$ & supported \\
+H7 & Binomial: sign rule vs.\ 57.9\% majority baseline [both studies] & 1248 & 75.6\% & $3.1{\times}10^{-38}$ & supported \\
+H8 & Wilcoxon: $g$ change, Avg up / tuned down [follow-up] & 48 / 144 & $+0.091$ / $-0.049$ & $\le3.6{\times}10^{-14}$ & supported \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Merging degrades calibration, and the method sets the direction}
+\label{sec:damage}
+
+Table~\ref{tab:main} supports H1: every method raises ECE from 0.028 to 0.051-0.059 and NLL by 63-106\%; per evaluation, ECE rises in 69\% (Avg) to 86\% (DARE) of cases (Table~\ref{tab:hyp}). It also supports H2a and H2b: accuracy-tuned merges choose small coefficients (mean 0.10-0.42), stay close to the base model and are underconfident in 94\% of their 432 evaluations, while averaging uses a larger coefficient and is overconfident on average; on matched checkpoints, averaging's gap exceeds the tuned merges' by a median of 0.061-0.073.
+
+Table~\ref{tab:budget} supports H2c. As fine-tuning grows from 100 to 1600 steps, task vectors grow from norm 1.32 to 6.92 and the sources improve from ECE 0.042 to 0.013, while averaging moves from mild underconfidence ($g=-0.016$) to strong overconfidence ($g=+0.075$, ECE 0.080, six times the sources; Spearman $\rho=0.56$ between steps and gap). The tuned methods stay underconfident at every length.
+
+Figure~\ref{fig:lambda} shows why the two families differ. For Task Arithmetic the gap rises monotonically with $\lambda$ at every length, so $\lambda$ is a confidence knob as well as an accuracy knob. The accuracy-optimal coefficient (0.3, 0.2, 0.2 for 100, 400, 1600 steps) is always smaller than the ECE-optimal one (0.5, 0.4, 0.3); choosing $\lambda$ by validation ECE would lower validation ECE by 15\%, 30\% and 22\% at a cost of 1.1, 1.0 and 0.5 accuracy points. One measured correlate is feature shrinkage: across all 576 evaluations the merged backbone's mean penultimate-feature norm is a median 0.93 of the source's, and this ratio correlates with the gap ($\rho=0.46$, $p<10^{-30}$). Because each head is unchanged, smaller features give smaller logits and lower confidence.
+
+\begin{table*}[t]
+\centering
+\caption{Follow-up study: pairwise merges at 1600 steps (36 evaluations per row, three seeds) with the finer $\lambda$ grid. Standard sources are the main-study checkpoints; small-data sources are fine-tuned on 2,000 images per task. Acc, ECE and $g$ use the accuracy-selected $\lambda$; ``NLL-$\lambda$'' gives test ECE when $\lambda$ minimises validation NLL; the last two columns repair the accuracy-selected merge.}
+\label{tab:robust}
+\small
+\begin{tabular}{llcccccc}
+\toprule
+Sources & Method & Acc & ECE & Gap $g$ & NLL-$\lambda$ ECE & $T_{\mathrm{ft}}$ ECE & Val-$T$ ECE \\
+\midrule
+Standard & Avg  & 0.730 & 0.075 & $+0.069$ & n/a   & 0.085 & 0.027 \\
+\scriptsize ECE 0.013, $g=-0.010$ & TA   & 0.776 & 0.045 & $-0.036$ & 0.037 & 0.036 & 0.018 \\
+         & TIES & 0.773 & 0.047 & $-0.037$ & 0.042 & 0.038 & 0.019 \\
+         & DARE & 0.758 & 0.058 & $-0.054$ & 0.049 & 0.042 & 0.019 \\
+\midrule
+Small-data & Avg  & 0.721 & 0.141 & $+0.141$ & n/a   & 0.079 & 0.031 \\
+\scriptsize ECE 0.038, $g=+0.037$ & TA   & 0.761 & 0.034 & $+0.015$ & 0.028 & 0.080 & 0.022 \\
+           & TIES & 0.751 & 0.037 & $-0.007$ & 0.034 & 0.110 & 0.022 \\
+           & DARE & 0.740 & 0.035 & $-0.029$ & 0.033 & 0.138 & 0.021 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_reliability.pdf}
+\caption{Reliability diagrams on the test sets, pooled over all 6 pairs $\times$ 2 tasks $\times$ 3 seeds at 1600 steps (360,000 predictions per panel; ECE is computed on the pooled predictions, so it differs slightly from the per-evaluation means in Table~\ref{tab:robust}). Blue bars: accuracy per confidence bin; red: gap to the diagonal. Averaging moves the bars below the diagonal (overconfidence) for both kinds of source; Task Arithmetic moves them up, which overshoots for standard sources and cancels the overconfidence of small-data sources.}
+\label{fig:reliability}
+\end{figure*}
+
+\subsection{Can the damage be predicted before evaluation?}
+\label{sec:predict}
+
+H3 is not supported. Pooled over lengths, checkpoint distance correlates with $\Delta\ece$ ($\rho=0.33$, $p<10^{-11}$), but distance is dominated by fine-tuning length (Figure~\ref{fig:scatter}, top). At a fixed length the correlation falls to $\rho=0.16$, $0.14$ and $0.06$, and cosine stays within $|\rho|\le0.14$; none of the six tests survives Holm correction (smallest adjusted $p=0.31$). Distance normalised by the task's own vector, $\|\theta_S-\theta_t\|/\|\tau_t\|$, even changes sign across methods ($\rho=+0.39$ for Avg, $-0.36$ for TIES, $-0.53$ for DARE).
+
+H4 is supported. The label-free confidence drop predicts $\Delta\ece$ at every length ($\rho=0.43$-$0.62$ over all methods; $0.77$-$0.83$ for the tuned methods alone) and is stronger than the accuracy drop, which needs labels ($\rho=0.82$ against $0.56$ for tuned merges). It is uninformative for averaging ($\rho=-0.06$), whose error can go either way. Part of this link is mechanical, since an underconfident merge of near-calibrated sources loses calibration as it loses confidence; the useful point is that it is available without labels, while geometry is available but uninformative.
+
+\subsection{Repair: one temperature, and when the old one can be reused}
+\label{sec:repair}
+
+H5 is supported. One temperature fitted on 2,000 validation examples brings every method to ECE 0.018-0.024 (Table~\ref{tab:repair}), below the sources' uncalibrated 0.028 and within 0.011 of their temperature-scaled 0.0135; for the 408 evaluations where merging raised ECE by more than 0.005, the refit removes a median 112\% of the increase. The fitted temperatures follow the shift direction: below 1 for tuned merges, above 1 for averaging. With only 100 labels the refit still helps for pairs, but for four-task merges it is noisy (seed std up to 0.018).
+
+Reusing $T_{\mathrm{ft}}$ needs no data, but it helps tuned merges (TA pairs 0.051 to 0.034) and hurts averaging (0.058 to 0.062). H7 turns this into a label-free decision rule: reuse $T_{\mathrm{ft}}$ only if it corrects in the direction the merge moved mean confidence on unlabeled inputs. Over all 1,248 evaluations of both studies, the rule predicts whether reuse lowers ECE in 75.6\% of cases, against 57.9\% for always predicting the majority outcome (binomial test, Holm $p=3\times10^{-38}$). The rule is wrong in 304 cases; in 242 of them it recommends reuse and $T_{\mathrm{ft}}$ points the right way but corrects too far, so a conservative user can still refit when labels exist.
+
+\subsection{Follow-up: overconfident sources, a finer grid, and NLL-based selection}
+\label{sec:robust}
+
+The follow-up adds 12 small-data checkpoints and 294 merged models (Table~\ref{tab:robust}, Figure~\ref{fig:reliability}).
+
+\paragraph{Finer grid.} In the main study the selected $\lambda$ often equalled the grid minimum of 0.1. With values down to 0.02 the selected coefficient never reaches 0.02 for standard sources, and tuned merges remain underconfident in 83-94\% of pairwise and 100\% of four-task evaluations, so H2a is not an artefact of the grid.
+
+\paragraph{Overconfident sources (H8).} Fine-tuning on 2,000 images (about 100 epochs) gives sources with accuracy 0.879, ECE 0.038 and $g=+0.037$; all 12 are overconfident (median $T_{\mathrm{ft}}=1.49$). The shift directions are unchanged: averaging raises the gap by a median of 0.091 and reaches ECE 0.141 for pairs and 0.159 for four tasks, about four times the sources; tuned merges lower the gap by a median of 0.049, which now cancels the sources' overconfidence (ECE 0.034-0.040 against 0.038). The direction is therefore a property of the method, and the resulting ECE depends on where the sources start. Reusing $T_{\mathrm{ft}}$ now hurts every tuned merge (pairs 0.080-0.138, against 0.034-0.037 without it), exactly as the H7 rule predicts; a refit temperature still gives 0.021-0.031.
+
+\paragraph{NLL-based selection (H6).} Choosing $\lambda$ by validation NLL instead of accuracy lowers test ECE in 9 of 12 (sources, method, $|S|$) cells, leaves it unchanged in 2 where both rules pick the same $\lambda$, and raises it by 0.0003 in one. Over the 124 tuned evaluations where the two rules differ, ECE falls by a mean of 0.0055 (Wilcoxon, Holm $p=5\times10^{-12}$), and over all 288 tuned evaluations accuracy changes by a mean of $-0.06$ points (cell means between $-0.27$ and $+0.07$). The largest gain is the four-task TA merge of standard sources: ECE 0.063 to 0.046.
+
+
+\section{Discussion and Limitations}
+
+Table~\ref{tab:hyp} collects the tests: seven of the eight hypotheses are supported after correction, and the one about weight geometry (H3) is not.
+
+
+\paragraph{Recommendations.} Report calibration next to accuracy for any merge that feeds decisions. Select $\lambda$ by validation NLL rather than accuracy. Do not use checkpoint distance or task-vector cosine to flag risky merges; monitor the label-free confidence drop. Refit one temperature per task after merging; if no labels are available, reuse the fine-tuned temperature only when the H7 sign rule allows it.
+
+\paragraph{Limitations.} This study is small by design, so that every configuration could be run with three seeds on a CPU. The backbone has 126k parameters, the inputs are $28\times28$ grayscale images, two of the four tasks are synthetic block-shuffled variants, and the base model is self-supervised on related data rather than a large pretrained model such as CLIP. Overconfident sources were produced only by training on less data. H4, H5 and H7 were formulated after the main study and tested partly on its data. Temperatures and $\lambda$ share one 2,000-example validation split, and ECE with fixed bins is biased \citep{kumar2019verified}, which is why NLL is reported alongside. The next step is to repeat the protocol with vision transformers and language models fine-tuned from public checkpoints.
+
+\section{Conclusion}
+
+Merging does not preserve calibration, and the direction of the error is set by the merge method: accuracy-tuned Task Arithmetic, TIES and DARE lose confidence, while plain averaging gains it, increasingly so with longer fine-tuning, whether the sources start under- or overconfident. Checkpoint geometry does not predict the damage once fine-tuning length is controlled, but a label-free confidence drop does. A single refit temperature removes the damage, a label-free sign rule tells when the old temperature can be reused, and selecting $\lambda$ by NLL reduces the damage at almost no accuracy cost. Calibration should be a standard column in merging benchmarks.
+
+\paragraph{Reproducibility.} Code, raw per-evaluation results and the scripts that print every number and draw every figure in this paper are available at \url{https://github.com/arjun05-tf/merge-calibration}.
+
+\begin{thebibliography}{99}
+\small
+
+\bibitem[Cho et~al.(2026)]{cho2026escal}
+Y.~Cho, H.~Cho, and C.~Yun.
+\newblock Error-subspace calibration for multi-task model merging.
+\newblock arXiv preprint arXiv:2610.33483, 2026.
+\newblock \url{https://arxiv.org/abs/2610.33483}
+
+\bibitem[Frankle et~al.(2020)]{frankle2020linear}
+J.~Frankle, G.~K. Dziugaite, D.~M. Roy, and M.~Carbin.
+\newblock Linear mode connectivity and the lottery ticket hypothesis.
+\newblock In \emph{Proceedings of the 37th International Conference on Machine Learning (ICML)}, 2020.
+\newblock \url{https://arxiv.org/abs/1912.05671}
+
+\bibitem[Gidaris et~al.(2018)]{gidaris2018rotation}
+S.~Gidaris, P.~Singh, and N.~Komodakis.
+\newblock Unsupervised representation learning by predicting image rotations.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2018.
+\newblock \url{https://arxiv.org/abs/1803.07728}
+
+\bibitem[Gu et~al.(2026)]{gu2026featcal}
+Y.~Gu, S.~Cai, Z.~Wang, W.~Wang, Y.~Wang, P.~Wang, S.~Huang, S.~Lu, J.~Wu, and H.~Yang.
+\newblock FeatCal: Feature calibration for post-merging models.
+\newblock arXiv preprint arXiv:2605.13030, 2026.
+\newblock \url{https://arxiv.org/abs/2605.13030}
+
+\bibitem[Guo et~al.(2017)]{guo2017calibration}
+C.~Guo, G.~Pleiss, Y.~Sun, and K.~Q. Weinberger.
+\newblock On calibration of modern neural networks.
+\newblock In \emph{Proceedings of the 34th International Conference on Machine Learning (ICML)}, 2017.
+\newblock \url{https://arxiv.org/abs/1706.04599}
+
+\bibitem[Hu et~al.(2026)]{hu2026alignment}
+T.~Hu, B.~Minixhofer, and N.~Collier.
+\newblock Navigating the alignment-calibration trade-off: A Pareto-superior frontier via model merging.
+\newblock In \emph{Findings of the Association for Computational Linguistics: ACL 2026}, pages 42405-42422, 2026.
+\newblock \url{https://arxiv.org/abs/2510.17426}
+
+\bibitem[Ilharco et~al.(2023)]{ilharco2023task}
+G.~Ilharco, M.~T. Ribeiro, M.~Wortsman, L.~Schmidt, H.~Hajishirzi, and A.~Farhadi.
+\newblock Editing models with task arithmetic.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2023.
+\newblock \url{https://arxiv.org/abs/2212.04089}
+
+\bibitem[Kumar et~al.(2019)]{kumar2019verified}
+A.~Kumar, P.~Liang, and T.~Ma.
+\newblock Verified uncertainty calibration.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2019.
+\newblock \url{https://arxiv.org/abs/1909.10155}
+
+\bibitem[Kumar et~al.(2022)]{kumar2022finetuning}
+A.~Kumar, A.~Raghunathan, R.~Jones, T.~Ma, and P.~Liang.
+\newblock Fine-tuning can distort pretrained features and underperform out-of-distribution.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2022.
+\newblock \url{https://arxiv.org/abs/2202.10054}
+
+\bibitem[LeCun et~al.(1998)]{lecun1998mnist}
+Y.~LeCun, L.~Bottou, Y.~Bengio, and P.~Haffner.
+\newblock Gradient-based learning applied to document recognition.
+\newblock \emph{Proceedings of the IEEE}, 86(11):2278-2324, 1998.
+
+\bibitem[Li et~al.(2025)]{li2025magic}
+Y.~Li, J.~Zhang, J.~Guo, Z.~Cheng, L.~Qi, Y.~Shi, and Y.~Gao.
+\newblock MAGIC: Achieving superior model merging via magnitude calibration.
+\newblock arXiv preprint arXiv:2512.19320, 2025.
+\newblock \url{https://arxiv.org/abs/2512.19320}
+
+\bibitem[Matena and Raffel(2022)]{matena2022fisher}
+M.~Matena and C.~Raffel.
+\newblock Merging models with Fisher-weighted averaging.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2022.
+\newblock \url{https://arxiv.org/abs/2111.09832}
+
+\bibitem[Naeini et~al.(2015)]{naeini2015ece}
+M.~P. Naeini, G.~F. Cooper, and M.~Hauskrecht.
+\newblock Obtaining well calibrated probabilities using Bayesian binning.
+\newblock In \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 2015.
+
+\bibitem[Rahaman and Thiery(2021)]{rahaman2021uncertainty}
+R.~Rahaman and A.~H. Thiery.
+\newblock Uncertainty quantification and deep ensembles.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2021.
+\newblock \url{https://arxiv.org/abs/2007.08792}
+
+\bibitem[Wortsman et~al.(2022)]{wortsman2022soups}
+M.~Wortsman, G.~Ilharco, S.~Y. Gadre, R.~Roelofs, R.~Gontijo-Lopes, A.~S. Morcos, H.~Namkoong, A.~Farhadi, Y.~Carmon, S.~Kornblith, and L.~Schmidt.
+\newblock Model soups: averaging weights of multiple fine-tuned models improves accuracy without increasing inference time.
+\newblock In \emph{Proceedings of the 39th International Conference on Machine Learning (ICML)}, 2022.
+\newblock \url{https://arxiv.org/abs/2203.05482}
+
+\bibitem[Xiao et~al.(2017)]{xiao2017fashion}
+H.~Xiao, K.~Rasul, and R.~Vollgraf.
+\newblock Fashion-MNIST: a novel image dataset for benchmarking machine learning algorithms.
+\newblock arXiv preprint arXiv:1708.07747, 2017.
+\newblock \url{https://arxiv.org/abs/1708.07747}
+
+\bibitem[Yadav et~al.(2023)]{yadav2023ties}
+P.~Yadav, D.~Tam, L.~Choshen, C.~Raffel, and M.~Bansal.
+\newblock TIES-Merging: Resolving interference when merging models.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2023.
+\newblock \url{https://arxiv.org/abs/2306.01708}
+
+\bibitem[Yoshida et~al.(2025)]{yoshida2025distac}
+K.~Yoshida, Y.~Naraki, T.~Horie, R.~Shimizu, and H.~Naganuma.
+\newblock DisTaC: Conditioning task vectors via distillation for robust model merging.
+\newblock arXiv preprint arXiv:2508.01148, 2025.
+\newblock \url{https://arxiv.org/abs/2508.01148}
+
+\bibitem[Yu et~al.(2024)]{yu2024dare}
+L.~Yu, B.~Yu, H.~Yu, F.~Huang, and Y.~Li.
+\newblock Language models are Super Mario: Absorbing abilities from homologous models as a free lunch.
+\newblock In \emph{Proceedings of the 41st International Conference on Machine Learning (ICML)}, 2024.
+\newblock \url{https://arxiv.org/abs/2311.03099}
+
+\end{thebibliography}
+
+\end{document}
