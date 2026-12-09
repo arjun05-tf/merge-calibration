@@ -1,25 +1,46 @@
 # merge-calibration
 
-Code, raw results and paper source for **"Merging Moves Confidence: A Controlled Study of Calibration in Weight-Space Model Merging"** (Arjun Vinod Patil, IU International University of Applied Sciences, Berlin).
+Code, raw results and paper source for **"Can a Merged Model Still Ask for Help? Calibration and Human-Review Routing after Weight-Space Model Merging"** (Arjun Vinod Patil, IU International University of Applied Sciences, Berlin). Paper: [`paper/merge_calibration.pdf`](paper/merge_calibration.pdf).
 
-The study asks what weight-space model merging (weight averaging, Task Arithmetic, TIES, DARE) does to the calibration of the merged model on each source task, whether checkpoint geometry predicts the damage, and how to repair it. Everything runs on a CPU.
+## In two minutes
+
+Many applied systems fine-tune one backbone per task, auto-accept confident predictions and send the rest to a person. Model merging (weight averaging, Task Arithmetic, TIES, DARE) can replace several fine-tuned models with one. Merging is tuned for accuracy, though, while the review threshold depends on confidence. This study measures what merging does to calibration and to that threshold, in a controlled CPU-scale setup: 4 image tasks, 96 fine-tuned checkpoints, 3 seeds, and cluster-level tests with Holm correction.
+
+- **Every merge method raised ECE**, from 0.028 to 0.051-0.063.
+- **The direction follows the step size along the task vectors.** Averaging gains confidence. Accuracy-tuned merges take small steps and lose confidence.
+- **A review threshold carried over from the fine-tuned model broke its 2% error target after every merge** (5.1-11.1% error). Refitting the temperature did not fix it. Only a threshold re-derived on the merged model did, and automation fell from 74.5% to 25-31%.
+- **Checkpoint distance and cosine are poor predictors** of the damage.
+- **Limits:** the direction held with LayerNorm but not with BatchNorm with recomputed statistics. The tasks are small (MNIST and Fashion-MNIST variants, a 126k-parameter CNN).
 
 ## Layout
 
 ```
 code/            all experiment and analysis scripts
-results/v1/      raw results and printed outputs behind the current paper (paper/merge_calibration.tex)
-results/v2/      raw results and analysis outputs of the revision (v2), complete
+results/v1/      raw results and printed outputs behind the v1 paper
+results/v2/      raw results and analysis outputs behind the current (v2) paper
 paper/           v2 paper (merge_calibration.tex, self-contained), its source + tables/, figures, PDFs; v1 kept as *_v1
 STATUS.md        what is finished and how to regenerate it
 CHANGELOG.md     every change from v1 to v2 with old and new numbers
 ```
 
-## Requirements
+## Setup
 
-Python 3, PyTorch (CPU), NumPy, SciPy, Matplotlib. The data are MNIST and Fashion-MNIST in their original `.gz` files, placed in `data/` as `mnist-<file>.gz` and `fashion-<file>.gz` (the path is set in `code/common.py`).
+Requirements: Python 3, PyTorch (CPU), NumPy, SciPy, Matplotlib.
 
-## Pipeline used for the current paper (v1)
+Data: MNIST and Fashion-MNIST in their original `.gz` files, renamed with a `mnist-` / `fashion-` prefix and placed in `data/`:
+
+```
+data/mnist-train-images-idx3-ubyte.gz    data/fashion-train-images-idx3-ubyte.gz
+data/mnist-train-labels-idx1-ubyte.gz    data/fashion-train-labels-idx1-ubyte.gz
+data/mnist-t10k-images-idx3-ubyte.gz     data/fashion-t10k-images-idx3-ubyte.gz
+data/mnist-t10k-labels-idx1-ubyte.gz     data/fashion-t10k-labels-idx1-ubyte.gz
+```
+
+By default `data/` and the checkpoint folders (`ckpt2/`, `ckpt_ln/`, `ckpt_bn/`) sit in the repository root. Set `DATA_DIR` and `EXP_DIR` to use other locations. Run every script from `code/`. Checkpoints are not included; the training scripts regenerate them.
+
+Quick check that needs no data: `cd code && python common.py`, which prints `ok`.
+
+## v1 pipeline
 
 | Step | Script | Output | Time (2 CPU cores) |
 |---|---|---|---|
@@ -32,7 +53,7 @@ Python 3, PyTorch (CPU), NumPy, SciPy, Matplotlib. The data are MNIST and Fashio
 | Hypothesis tests H1-H8 (Holm) | `python hyp.py` | `hyp_output.txt`, `hyp_results.json` | seconds |
 | Reliability diagrams (Figure 4) | `python reliability.py` | `reliability.json` | ~8 min |
 
-## Revision pipeline (v2)
+## v2 pipeline (current paper)
 
 | Step | Script | What it changes |
 |---|---|---|
@@ -45,4 +66,10 @@ Python 3, PyTorch (CPU), NumPy, SciPy, Matplotlib. The data are MNIST and Fashio
 | Tables and figures | `python analyze_v2.py`, `python reliability.py` | writes `paper/tables/*.tex` and the figures; then `python paper/build.py` |
 | Human-review routing | `python selective_v2.py` | auto-accept threshold set on the source model, then reused on the merged model: realised error and automation rate |
 
-`lane_a.sh` and `lane_b.sh` (earlier: `run_all.sh`, `run_b.sh`, `after_main.sh`) chain these steps; every step skips outputs that already exist, so the chain can be restarted after an interruption.
+Regenerated v2 outputs are written to `code/results_v2/`. The copies used for the paper are in `results/v2/`.
+
+`lane_a.sh` and `lane_b.sh` chain the v2 steps. `run_all.sh`, `run_b.sh` and `after_main.sh` are the older v1 chains. Every step skips outputs that already exist, so a chain can be restarted after an interruption.
+
+## History
+
+The research was carried out before this repository existed. The repository was created on 9 December 2026 from the finished local files. The early commits group those files by stage, but their dates are the import date, not the dates the work was done. `CHANGELOG.md` records how v1 became v2, with the old and new numbers. Later commits are ordinary edits.
