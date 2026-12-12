@@ -73,3 +73,15 @@ Regenerated v2 outputs are written to `code/results_v2/`. The copies used for th
 ## History
 
 The research was carried out before this repository existed. The repository was created on 9 December 2026 from the finished local files. The early commits group those files by stage, but their dates are the import date, not the dates the work was done. `CHANGELOG.md` records how v1 became v2, with the old and new numbers. Later commits are ordinary edits.
+
+## Citation
+
+```bibtex
+@misc{patil2026merged,
+  author       = {Patil, Arjun Vinod},
+  title        = {Can a Merged Model Still Ask for Help? Calibration and Human-Review Routing after Weight-Space Model Merging},
+  year         = {2026},
+  howpublished = {\url{https://github.com/arjun05-tf/merge-calibration}},
+  note         = {Preprint}
+}
+```
