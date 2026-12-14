@@ -65,6 +65,7 @@ Quick check that needs no data: `cd code && python common.py`, which prints `ok`
 | Normalisation tests | `python norm_stats.py ln bn` | cluster tests of the shift for LayerNorm and BatchNorm |
 | Tables and figures | `python analyze_v2.py`, `python reliability.py` | writes `paper/tables/*.tex` and the figures; then `python paper/build.py` |
 | Human-review routing | `python selective_v2.py` | auto-accept threshold set on the source model, then reused on the merged model: realised error and automation rate |
+| Effective-step check | `python check_projection.py` | checks the closed form of the effective step for Avg/TA against every stored projection (864 merges, max error 2e-6; `results/v2/projection_check.json`) |
 
 Regenerated v2 outputs are written to `code/results_v2/`. The copies used for the paper are in `results/v2/`.
 
