@@ -7,7 +7,8 @@ Code, raw results and paper source for **"Can a Merged Model Still Ask for Help?
 Many applied systems fine-tune one backbone per task, auto-accept confident predictions and send the rest to a person. Model merging (weight averaging, Task Arithmetic, TIES, DARE) can replace several fine-tuned models with one. Merging is tuned for accuracy, though, while the review threshold depends on confidence. This study measures what merging does to calibration and to that threshold, in a controlled CPU-scale setup: 4 image tasks, 96 fine-tuned checkpoints, 3 seeds, and cluster-level tests with Holm correction.
 
 - **Every merge method raised ECE**, from 0.028 to 0.051-0.063.
-- **The direction follows the step size along the task vectors.** Averaging gains confidence. Accuracy-tuned merges take small steps and lose confidence.
+- **Averaging gains confidence; accuracy-tuned merges lose it.** This holds for under- and overconfident sources alike.
+- **Within pairwise merges the step size along the task vectors largely explains that split**, but it is not a general law: four-task averaging and pairwise Task Arithmetic reach the same effective step (0.287 vs 0.263) and shift confidence in opposite directions (+0.053 vs -0.023).
 - **A review threshold carried over from the fine-tuned model broke its 2% error target after every merge** (5.1-11.1% error). Refitting the temperature did not fix it. Only a threshold re-derived on the merged model did, and automation fell from 74.5% to 25-31%.
 - **Checkpoint distance and cosine are poor predictors** of the damage.
 - **Limits:** the direction held with LayerNorm but not with BatchNorm with recomputed statistics. The tasks are small (MNIST and Fashion-MNIST variants, a 126k-parameter CNN).
@@ -65,6 +66,7 @@ Quick check that needs no data: `cd code && python common.py`, which prints `ok`
 | Normalisation tests | `python norm_stats.py ln bn` | cluster tests of the shift for LayerNorm and BatchNorm |
 | Tables and figures | `python analyze_v2.py`, `python reliability.py` | writes `paper/tables/*.tex` and the figures; then `python paper/build.py` |
 | Human-review routing | `python selective_v2.py` | auto-accept threshold set on the source model, then reused on the merged model: realised error and automation rate |
+| Per-task and four-task checks | `python extra_v2.py` | does the shift hold per task, and does the step-size account extend to four-task merges (`results/v2/extra_v2.json`) |
 | Effective-step check | `python check_projection.py` | checks the closed form of the effective step for Avg/TA against every stored projection (864 merges, max error 2e-6; `results/v2/projection_check.json`) |
 
 Regenerated v2 outputs are written to `code/results_v2/`. The copies used for the paper are in `results/v2/`.

@@ -1,3 +1,34 @@
+# Changelog: v2 -> v2.1 (20 December 2026)
+
+Two analyses the paper did not contain, run on the existing v2 results (`code/extra_v2.py`, output in `results/v2/extra_v2.json`). Both are exploratory and sit outside the 23 Holm-corrected tests. No stored result changed; only what the paper concludes from them.
+
+## 1. The step-size account does not extend to four-task merges (claim weakened)
+
+The v2 paper framed the headline finding as "the direction of the confidence shift is set by how far the merge moves along the task vectors". That was fitted and tested on pairwise merges only.
+
+- A cubic in the projection, fitted on the 432 pairwise evaluations, predicts the 144 four-task shifts **worse than their own mean** (R2 = -0.03).
+- Counterexample inside the data: at 400 fine-tuning steps, four-task Avg sits at projection 0.287 and **gains** confidence (+0.053), while pairwise TA sits at 0.263 and **loses** it (-0.023). At 1600 steps: +0.102 against -0.024.
+- Adding the orthogonal component of the displacement does not repair it: pooled over pairs and four-task merges, R2 goes from 0.285 to 0.297.
+
+Changed in the paper: Section 5.1 heading ("...and within pairs the step size sets the direction"), a new paragraph stating the failure, the abstract, the contribution bullet, Figure 3's caption, the conclusion and Limitations. The claim that survives both set sizes and both source types is the coarser one: averaging gains confidence, accuracy-tuned merges lose it.
+
+## 2. The downward shift is carried by the MNIST-derived tasks (claim refined)
+
+Shift in g per task (36 clusters each, cluster bootstrap):
+
+| Task | Avg | Tuned |
+|---|---|---|
+| MNIST | +0.037 [+0.022, +0.053] | -0.034 [-0.043, -0.024] |
+| FMNIST | +0.056 [+0.042, +0.072] | -0.005 [-0.009, +0.000], p = 0.08 |
+| MNIST-B | +0.057 [+0.032, +0.083] | -0.052 [-0.058, -0.046] |
+| FMNIST-B | +0.067 [+0.055, +0.080] | -0.005 [-0.010, +0.000], p = 0.07 |
+
+Averaging's upward shift holds on all four tasks. The tuned merges' downward shift is clear only on the two MNIST-derived tasks. They still end underconfident on every task (88-100% of evaluations), because the Fashion sources were already underconfident and stayed there. So H2a (the underconfident *level*) is unaffected; the *shift* claim is now stated as carried by the MNIST-derived tasks.
+
+## 3. README
+
+The "In two minutes" summary was updated to match, and the geometry bullet now gives the numbers (no detectable within-length association; Spearman 0.37 when the range is widened).
+
 # Changelog: v1 → v2
 
 v1 is the earlier "Merging Moves Confidence" preprint, kept as `paper/merge_calibration_v1.tex` and `.pdf`. v2 is "Can a Merged Model Still Ask for Help?" (`paper/merge_calibration.tex`).
